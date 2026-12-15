@@ -736,7 +736,7 @@ std::vector<unsigned int> Print::support_material_extruders() const
     auto num_extruders = (unsigned int)m_config.filament_diameter.size();
 
     for (PrintObject *object : m_objects) {
-        if (object->has_support_material() && append_support_extruders(object->config(), num_extruders, extruders))
+        if (object->has_support_extrusions() && append_support_extruders(object->config(), num_extruders, extruders))
             support_uses_current_extruder = true;
     }
 
@@ -1867,7 +1867,7 @@ StringObjectException Print::check_multi_filament_valid(const Print& print)
                 }
             }
 
-            if (print_object->has_support_material()) { // extruder used by supports
+            if (print_object->has_support_extrusions()) { // extruder used by supports (incl. anti-sway stabilizer)
                 auto num_extruders                 = (unsigned int) print_config.filament_diameter.size();
                 assert(print_object->config().support_filament >= 0);
                 if (print_object->config().support_filament >= 1 && (unsigned int)print_object->config().support_filament < num_extruders + 1)

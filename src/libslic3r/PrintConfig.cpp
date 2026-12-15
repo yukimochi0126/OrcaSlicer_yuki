@@ -481,6 +481,19 @@ static t_config_enum_values s_keys_map_SupportMaterialStyle {
 };
 CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(SupportMaterialStyle)
 
+static t_config_enum_values s_keys_map_AntiSwayStyle {
+    { "sleeve",         assSleeve },
+    { "ribs",           assRibs },
+    { "sleeve_ribs",    assSleeveRibs }
+};
+CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(AntiSwayStyle)
+
+static t_config_enum_values s_keys_map_AntiSwayPlacement {
+    { "everywhere",     aspEverywhere },
+    { "painted",        aspPainted }
+};
+CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(AntiSwayPlacement)
+
 static t_config_enum_values s_keys_map_SupportMaterialInterfacePattern {
     { "auto",           smipAuto },
     { "rectilinear",    smipRectilinear },
@@ -1680,6 +1693,17 @@ void PrintConfigDef::init_fff_params()
     def->tooltip = L("When enabled, the bridge angle values are added to the automatically calculated bridge direction instead of overriding it.");
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionBool(false));
+
+    def = this->add("bridge_anchor_to_anchor", coBool);
+    def->label = L("Bridge from anchor to anchor");
+    def->category = L("Strength");
+    def->tooltip = L("Prefer the bridge direction that strings the bridge lines from one supporting area to another, "
+                     "for example from pillar to pillar, instead of running them along the pillars with both ends in the air. "
+                     "Support below a bridge counts as well: the bridge lines run from one support tip to the next. "
+                     "Where no direction carries more of the bridge, e.g. on a bridge supported on one side only, "
+                     "the automatically detected direction is kept. Not used when an external bridge angle is set.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(true));
 
     def = this->add("bridge_density", coPercent);
     def->label = L("External bridge density");
@@ -7379,6 +7403,203 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     //Support with too small spacing may touch the object and difficult to remove.
     def->set_default_value(new ConfigOptionFloat(0.2));
+
+    def = this->add("support_z_overrides_xy", coBool);
+    def->label = L("Z overrides X/Y near overhangs");
+    def->category = L("Support");
+    def->tooltip = L("Near overhangs and sloped surfaces, reduce the support/object XY distance to \"Overhang XY distance\" "
+                     "so that the support reaches the sloped surface and only the top Z distance separates them. "
+                     "Away from overhangs, the normal support/object XY distance is kept, so the support does not stick to vertical walls.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(false));
+
+    def = this->add("support_xy_distance_overhang", coFloat);
+    def->label = L("Overhang XY distance");
+    def->category = L("Support");
+    def->tooltip = L("XY distance between the support and the object near overhangs, used when \"Z overrides X/Y near overhangs\" is enabled. "
+                     "It also replaces the fixed 0.2 mm XY gap kept from the object layers inside the top Z distance. "
+                     "Values of 0.05-0.1 mm let the support follow slopes closely while staying removable.");
+    def->sidetext = L("mm");	// millimeters, CIS languages need translation
+    def->min = 0;
+    def->max = 10;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0.1));
+
+    // Anti-sway (lateral stabilizer) support.
+    def = this->add("anti_sway_support", coBool);
+    def->label = L("Anti-sway support");
+    def->category = L("Support");
+    def->tooltip = L("Generate a removable stabilizer next to the vertical walls of the object, separated only by a very small XY gap, "
+                     "so that tall and thin parts do not sway or get knocked over while printing. "
+                     "It is generated even when normal support is disabled and is printed as support material.");
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionBool(false));
+
+    def = this->add("anti_sway_style", coEnum);
+    def->label = L("Anti-sway style");
+    def->category = L("Support");
+    def->tooltip = L("Sleeve: surrounds the whole outline and widens toward the build plate. It is the most rigid.\n"
+                     "Ribs: a few buttresses that touch the object only at some points. They leave fewer marks and are easier to remove.\n"
+                     "Sleeve + ribs: both together.");
+    def->enum_keys_map = &ConfigOptionEnum<AntiSwayStyle>::get_enum_values();
+    def->enum_values.push_back("sleeve");
+    def->enum_values.push_back("ribs");
+    def->enum_values.push_back("sleeve_ribs");
+    def->enum_labels.push_back(L("Sleeve"));
+    def->enum_labels.push_back(L("Ribs"));
+    def->enum_labels.push_back(L("Sleeve + ribs"));
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionEnum<AntiSwayStyle>(assSleeve));
+
+    def = this->add("anti_sway_placement", coEnum);
+    def->label = L("Anti-sway placement");
+    def->category = L("Support");
+    def->tooltip = L("Whole object: around the whole object, up to the anti-sway height.\n"
+                     "Painted areas only: only next to the faces painted with the support painting tool (support enforcer) "
+                     "or inside support enforcer volumes. Paint vertical walls to choose where the stabilizer goes; "
+                     "it grows from the build plate up to the top of the painted area.");
+    def->enum_keys_map = &ConfigOptionEnum<AntiSwayPlacement>::get_enum_values();
+    def->enum_values.push_back("everywhere");
+    def->enum_values.push_back("painted");
+    def->enum_labels.push_back(L("Whole object"));
+    def->enum_labels.push_back(L("Painted areas only"));
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionEnum<AntiSwayPlacement>(aspEverywhere));
+
+    def = this->add("anti_sway_xy_gap", coFloat);
+    def->label = L("Anti-sway contact XY gap");
+    def->category = L("Support");
+    def->tooltip = L("XY gap between the object and the stabilizer on contact layers. "
+                     "With 0.05-0.1 mm the stabilizer touches the object lightly, holds it in place and can still be peeled off.");
+    def->sidetext = L("mm");	// millimeters, CIS languages need translation
+    def->min = 0;
+    def->max = 2;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloat(0.08));
+
+    def = this->add("anti_sway_first_layer_gap", coFloat);
+    def->label = L("Anti-sway first layer gap");
+    def->category = L("Support");
+    def->tooltip = L("XY gap between the object and the stabilizer on the first layer. "
+                     "The first layer is squished, so a larger gap than the contact gap is recommended.");
+    def->sidetext = L("mm");	// millimeters, CIS languages need translation
+    def->min = 0;
+    def->max = 5;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0.2));
+
+    def = this->add("anti_sway_contact_interval", coInt);
+    def->label = L("Anti-sway contact interval");
+    def->category = L("Support");
+    def->tooltip = L("Touch the object only every N layers (1 = every layer). On the other layers the stabilizer keeps "
+                     "\"Anti-sway clearance\" from the object. Larger values leave dotted marks and make removal easier, "
+                     "but hold the object less firmly.");
+    def->sidetext = L("layers");
+    def->min = 1;
+    def->max = 50;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionInt(1));
+
+    def = this->add("anti_sway_clearance", coFloat);
+    def->label = L("Anti-sway clearance");
+    def->category = L("Support");
+    def->tooltip = L("XY gap kept on the layers between contact layers. Only used when the contact interval is larger than 1.");
+    def->sidetext = L("mm");	// millimeters, CIS languages need translation
+    def->min = 0;
+    def->max = 5;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0.3));
+
+    def = this->add("anti_sway_top_width", coFloat);
+    def->label = L("Anti-sway top width");
+    def->category = L("Support");
+    def->tooltip = L("Thickness of the sleeve, or length of the ribs, at the top of the stabilizer. "
+                     "This band next to the object is printed solid.");
+    def->sidetext = L("mm");	// millimeters, CIS languages need translation
+    def->min = 0.2;
+    def->max = 50;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloat(1.2));
+
+    def = this->add("anti_sway_base_width", coFloat);
+    def->label = L("Anti-sway base width");
+    def->category = L("Support");
+    def->tooltip = L("Thickness of the sleeve, or length of the ribs, at the build plate. "
+                     "The width changes linearly from the base to the top, which gives the stabilizer a wide and stable foot.");
+    def->sidetext = L("mm");	// millimeters, CIS languages need translation
+    def->min = 0.2;
+    def->max = 100;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloat(5.));
+
+    def = this->add("anti_sway_height", coFloatOrPercent);
+    def->label = L("Anti-sway height");
+    def->category = L("Support");
+    def->tooltip = L("Height of the stabilizer, in mm or as a percentage of the object height. "
+                     "Used with the \"Whole object\" placement; painted stabilizers end at the top of the painted area.");
+    def->sidetext = L("mm or %");
+    def->min = 0;
+    def->max = 100;
+    def->max_literal = 10000;
+    def->mode = comSimple;
+    def->set_default_value(new ConfigOptionFloatOrPercent(100., true));
+
+    def = this->add("anti_sway_rib_thickness", coFloat);
+    def->label = L("Anti-sway rib thickness");
+    def->category = L("Support");
+    def->tooltip = L("Thickness of each rib.");
+    def->sidetext = L("mm");	// millimeters, CIS languages need translation
+    def->min = 0.2;
+    def->max = 20;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(1.2));
+
+    def = this->add("anti_sway_rib_spacing", coFloat);
+    def->label = L("Anti-sway rib spacing");
+    def->category = L("Support");
+    def->tooltip = L("Approximate distance between neighbouring ribs, measured along the outline of the object.");
+    def->sidetext = L("mm");	// millimeters, CIS languages need translation
+    def->min = 1;
+    def->max = 500;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(15.));
+
+    def = this->add("anti_sway_rib_min_count", coInt);
+    def->label = L("Anti-sway minimum ribs");
+    def->category = L("Support");
+    def->tooltip = L("Minimum number of ribs around each island, even when its outline is short.");
+    def->min = 1;
+    def->max = 32;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionInt(3));
+
+    def = this->add("anti_sway_infill_spacing", coFloat);
+    def->label = L("Anti-sway base pattern spacing");
+    def->category = L("Support");
+    def->tooltip = L("Line spacing of the sparse pattern in the widened foot of the sleeve. "
+                     "The band within the top width from the object is always printed solid.");
+    def->sidetext = L("mm");	// millimeters, CIS languages need translation
+    def->min = 0.5;
+    def->max = 20;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(2.));
+
+    def = this->add("anti_sway_contact_interface", coBool);
+    def->label = L("Anti-sway contact wall as interface");
+    def->category = L("Support");
+    def->tooltip = L("Print the wall touching the object as support interface, i.e. with the support interface filament and speed. "
+                     "Useful with a release material, but if the interface filament differs from the support filament "
+                     "it causes a filament change on every layer.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(false));
+
+    def = this->add("anti_sway_on_build_plate_only", coBool);
+    def->label = L("Anti-sway on build plate only");
+    def->category = L("Support");
+    def->tooltip = L("Only generate stabilizers that stand on the build plate. When disabled, stabilizers may also start on "
+                     "top surfaces of the object, separated from them by the support bottom Z distance.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(true));
 
     def = this->add("support_angle", coFloat);
     def->label = L("Pattern angle");

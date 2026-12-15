@@ -363,6 +363,19 @@ enum SupportMaterialStyle {
     smsDefault, smsGrid, smsSnug, smsTreeOrganic, smsTreeSlim, smsTreeStrong, smsTreeHybrid,
 };
 
+// Anti-sway (lateral stabilizer) support: shape of the stabilizer.
+enum AntiSwayStyle {
+    assSleeve,      // surrounds the whole outline, widening toward the build plate
+    assRibs,        // a few buttresses touching the object at some points only
+    assSleeveRibs,  // both
+};
+
+// Anti-sway (lateral stabilizer) support: where to generate it.
+enum AntiSwayPlacement {
+    aspEverywhere,  // around the whole object up to anti_sway_height
+    aspPainted,     // only next to support-enforcer painted faces / inside enforcer volumes
+};
+
 enum LongRectrationLevel
 {
     Disabled=0,
@@ -808,6 +821,8 @@ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(BeltRotationAxis)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(RemapAxis)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(SupportMaterialPattern)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(SupportMaterialStyle)
+CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(AntiSwayStyle)
+CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(AntiSwayPlacement)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(SupportMaterialInterfacePattern)
 // BBS
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(SupportType)
@@ -1368,6 +1383,26 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionFloatOrPercent,      support_threshold_overlap))
     ((ConfigOptionFloat,               support_object_xy_distance))
     ((ConfigOptionFloat,               support_object_first_layer_gap))
+    // Slope support: near overhangs, Z gap takes priority and the XY distance shrinks to support_xy_distance_overhang.
+    ((ConfigOptionBool,                support_z_overrides_xy))
+    ((ConfigOptionFloat,               support_xy_distance_overhang))
+    // Anti-sway (lateral stabilizer) support.
+    ((ConfigOptionBool,                anti_sway_support))
+    ((ConfigOptionEnum<AntiSwayStyle>, anti_sway_style))
+    ((ConfigOptionEnum<AntiSwayPlacement>, anti_sway_placement))
+    ((ConfigOptionFloat,               anti_sway_xy_gap))
+    ((ConfigOptionFloat,               anti_sway_first_layer_gap))
+    ((ConfigOptionInt,                 anti_sway_contact_interval))
+    ((ConfigOptionFloat,               anti_sway_clearance))
+    ((ConfigOptionFloat,               anti_sway_top_width))
+    ((ConfigOptionFloat,               anti_sway_base_width))
+    ((ConfigOptionFloatOrPercent,      anti_sway_height))
+    ((ConfigOptionFloat,               anti_sway_rib_thickness))
+    ((ConfigOptionFloat,               anti_sway_rib_spacing))
+    ((ConfigOptionInt,                 anti_sway_rib_min_count))
+    ((ConfigOptionFloat,               anti_sway_infill_spacing))
+    ((ConfigOptionBool,                anti_sway_contact_interface))
+    ((ConfigOptionBool,                anti_sway_on_build_plate_only))
     ((ConfigOptionBool,                support_ironing))
     ((ConfigOptionEnum<InfillPattern>, support_ironing_pattern))
     ((ConfigOptionPercent,             support_ironing_flow))
@@ -1466,6 +1501,8 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionFloat,                bridge_angle))
     ((ConfigOptionFloat,                internal_bridge_angle)) // ORCA: Internal bridge angle override
     ((ConfigOptionBool,                 relative_bridge_angle)) // ORCA: Relative bridge angle flag
+    // Prefer the bridge direction that strings the lines from one anchor (pillar, wall, support tip) to another.
+    ((ConfigOptionBool,                 bridge_anchor_to_anchor))
     ((ConfigOptionFloat,                bridge_flow))
     ((ConfigOptionFloatOrPercent,       bridge_line_width))
     ((ConfigOptionFloat,                internal_bridge_flow))

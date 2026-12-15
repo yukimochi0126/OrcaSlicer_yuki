@@ -621,6 +621,21 @@ static inline void fill_expolygons_generate_paths(
     fill_expolygons_generate_paths(dst, std::move(expolygons), filler, fill_params, density, role, flow);
 }
 
+Polygons support_trimming_z_overrides_xy(const Polygons &layer_polygons, const Polygons &above, float xy_distance, float xy_distance_overhang)
+{
+    if (layer_polygons.empty())
+        return {};
+    xy_distance_overhang = std::min(xy_distance_overhang, xy_distance);
+    // Parts of the object above, which overhang this layer: the support is wanted right below them.
+    const Polygons overhanging = above.empty() ? Polygons() : diff(above, layer_polygons);
+    if (overhanging.empty() || xy_distance_overhang >= xy_distance)
+        return offset(layer_polygons, xy_distance, jtSquare, 0.);
+    // The small distance all around, the full distance where no overhang is within reach.
+    Polygons out = offset(layer_polygons, xy_distance_overhang, jtSquare, 0.);
+    polygons_append(out, diff(offset(layer_polygons, xy_distance, jtSquare, 0.), offset(overhanging, xy_distance, jtSquare, 0.)));
+    return out;
+}
+
 void generate_support_ironing(
     ExtrusionEntitiesPtr    &dst,
     ExPolygons             &&polys_to_iron,

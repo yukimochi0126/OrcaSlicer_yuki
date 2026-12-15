@@ -633,7 +633,7 @@ static ExPolygons outer_inner_brim_area(const Print& print,
                         expolygons_append(brim_area, areas);
             }
             support_material_extruder = object->config().support_filament;
-            if (support_material_extruder == 0 && object->has_support_material()) {
+            if (support_material_extruder == 0 && object->has_support_extrusions()) {
                 if (print.config().print_sequence == PrintSequence::ByObject)
                     support_material_extruder = objectWithExtruder.second;
                 else

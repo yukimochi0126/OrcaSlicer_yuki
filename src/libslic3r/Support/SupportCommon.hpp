@@ -112,6 +112,13 @@ void generate_support_toolpaths(
 // Iron the support interface surface that touches the model: fill polys_to_iron with the support ironing
 // pattern and append the paths to dst as ironing extrusions.
 // Used by both the organic and the normal tree support, so that they iron the same way.
+// "Z overrides X/Y near overhangs": area around `layer_polygons` (an object layer) the support has to stay out of.
+// Next to the parts of the object overhanging this layer (`above`: the object layers just above it), the XY distance
+// shrinks from `xy_distance` to `xy_distance_overhang`, so that the support follows sloped surfaces and only the top
+// Z distance separates them. Elsewhere, e.g. along vertical walls, the full `xy_distance` is kept.
+// Distances are scaled.
+Polygons support_trimming_z_overrides_xy(const Polygons &layer_polygons, const Polygons &above, float xy_distance, float xy_distance_overhang);
+
 void generate_support_ironing(
     ExtrusionEntitiesPtr    &dst,
     ExPolygons             &&polys_to_iron,

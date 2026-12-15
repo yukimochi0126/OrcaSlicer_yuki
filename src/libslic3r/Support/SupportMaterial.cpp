@@ -3328,6 +3328,11 @@ void PrintObjectSupportMaterial::trim_support_layers_by_object(
                     [z_threshold](const Layer *layer){ return layer->print_z >= z_threshold; });
                 // Collect all the object layers intersecting with this layer.
                 Polygons polygons_trimming;
+                // Z overrides X/Y near overhangs: next to the parts of the object overhanging the support, the XY
+                // distance shrinks to support_xy_distance_overhang, so that the support reaches sloped surfaces.
+                const bool  z_overrides_xy  = m_object_config->support_z_overrides_xy.value;
+                const float gap_xy_overhang = std::min(gap_xy_scaled, float(scale_(m_object_config->support_xy_distance_overhang.value)));
+                Polygons    overlapping_object_polygons;
                 size_t i = idx_object_layer_overlapping;
                 for (; i < object.layers().size(); ++ i) {
                     const Layer &object_layer = *object.layers()[i];
@@ -3338,11 +3343,33 @@ void PrintObjectSupportMaterial::trim_support_layers_by_object(
                     for (const ExPolygon& expoly : object_layer.lslices) {
                         // BBS
                         bool is_sharptail = !intersection_ex({ expoly }, object_layer.sharp_tails).empty();
+                        if (z_overrides_xy && ! is_sharptail) {
+                            if (is_overlap)
+                                polygons_append(overlapping_object_polygons, to_polygons(expoly));
+                            else
+                                // Inside the top / bottom Z distance: the Z distance separates them, not the fixed XY gap.
+                                polygons_append(polygons_trimming, offset({ expoly }, gap_xy_overhang, SUPPORT_SURFACES_OFFSET_PARAMETERS));
+                            continue;
+                        }
                         coordf_t trimming_offset = is_sharptail ? scale_(sharp_tail_xy_gap) :
                                                    is_overlap ? gap_xy_scaled :
                                                    scale_(no_overlap_xy_gap);
                         polygons_append(polygons_trimming, offset({ expoly }, trimming_offset, SUPPORT_SURFACES_OFFSET_PARAMETERS));
                     }
+                }
+                if (! overlapping_object_polygons.empty()) {
+                    // The object just above this support layer: up to two layers past the top Z distance.
+                    const coordf_t zone_top = support_layer.print_z + gap_extra_above + 2. * m_slicing_params.layer_height;
+                    Polygons       above;
+                    for (size_t j = idx_object_layer_overlapping; j < object.layers().size(); ++ j) {
+                        const Layer &object_layer = *object.layers()[j];
+                        if (object_layer.bottom_z() > zone_top - EPSILON)
+                            break;
+                        if (object_layer.print_z > support_layer.print_z + EPSILON)
+                            polygons_append(above, to_polygons(object_layer.lslices));
+                    }
+                    polygons_append(polygons_trimming,
+                        support_trimming_z_overrides_xy(union_(overlapping_object_polygons), above, gap_xy_scaled, gap_xy_overhang));
                 }
                 if (!m_slicing_params.zero_gap_interface_top && m_object_config->thick_bridges) {
                     // Collect all bottom surfaces, which will be extruded with a bridging flow.
@@ -3356,8 +3383,9 @@ void PrintObjectSupportMaterial::trim_support_layers_by_object(
                             some_region_overlaps = true;
 
                             bool is_overlap = is_layers_overlap(support_layer, object_layer, bridging_height);
-                            coordf_t trimming_offset = is_overlap ? gap_xy_scaled : scale_(no_overlap_xy_gap);
-                            polygons_append(polygons_trimming, 
+                            coordf_t trimming_offset = is_overlap ? gap_xy_scaled :
+                                                       z_overrides_xy ? coordf_t(gap_xy_overhang) : scale_(no_overlap_xy_gap);
+                            polygons_append(polygons_trimming,
                                 offset(region->fill_surfaces.filter_by_type(stBottomBridge), trimming_offset, SUPPORT_SURFACES_OFFSET_PARAMETERS));
                             if (region->region().config().detect_overhang_wall.value)
                                 // Add bridging perimeters.

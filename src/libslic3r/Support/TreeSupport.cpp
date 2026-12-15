@@ -2281,6 +2281,23 @@ void TreeSupport::draw_circles()
                 auto             get_collision = [&](bool sharp_tail) -> ExPolygons             &{
                     ExPolygons &collision = sharp_tail ? collision_sharp_tails : collision_base;
                     if (collision.empty()) {
+                        // Z overrides X/Y near overhangs: the XY distance shrinks next to the parts of the object
+                        // overhanging this layer, so that the support reaches sloped surfaces.
+                        const bool  z_overrides_xy  = config.support_z_overrides_xy.value && ! sharp_tail && obj_layer_nr > 0;
+                        const float gap_xy          = float(scale_(m_ts_data->m_xy_distance));
+                        const float gap_xy_overhang = std::min(gap_xy, float(scale_(config.support_xy_distance_overhang.value)));
+                        if (z_overrides_xy) {
+                            Polygons above;
+                            float    accum_height = 0;
+                            for (size_t layer_id = obj_layer_nr + 1; layer_id < m_ts_data->m_layer_outlines.size(); ++ layer_id) {
+                                accum_height += float(m_object->get_layer(layer_id)->height);
+                                if (accum_height > top_z_distance + 2. * m_slicing_params.layer_height + EPSILON)
+                                    break;
+                                polygons_append(above, to_polygons(m_ts_data->m_layer_outlines[layer_id]));
+                            }
+                            collision = union_ex(support_trimming_z_overrides_xy(
+                                to_polygons(m_ts_data->m_layer_outlines[obj_layer_nr]), above, gap_xy, gap_xy_overhang));
+                        } else
                         collision = offset_ex(m_ts_data->m_layer_outlines[obj_layer_nr],
                                               sharp_tail ? scale_(top_z_distance) :
                                                            scale_((obj_layer_nr == 0) ? config.support_object_first_layer_gap : m_ts_data->m_xy_distance));
@@ -2290,7 +2307,8 @@ void TreeSupport::draw_circles()
                             for (size_t layer_id = obj_layer_nr + 1;
                                  layer_id < m_ts_data->m_layer_outlines.size() && (accum_height += m_object->get_layer(layer_id)->height) && accum_height <= top_z_distance;
                                  layer_id++) {
-                                collision = union_ex(collision, offset_ex(m_ts_data->m_layer_outlines[layer_id], scale_(top_z_distance)));
+                                collision = union_ex(collision, offset_ex(m_ts_data->m_layer_outlines[layer_id],
+                                    z_overrides_xy ? gap_xy_overhang : float(scale_(top_z_distance))));
                             }
                         }
                     }

@@ -11,6 +11,7 @@
 #include "BeltTransform.hpp"
 
 #include "BoundingBox.hpp"
+#include "BridgeDetector.hpp"
 #include "ClipperUtils.hpp"
 #include "ConnectedBodies.hpp"
 #include "Geometry.hpp"
@@ -21,6 +22,7 @@
 #include "PrintBase.hpp"
 #include "PrintConfig.hpp"
 #include "SLA/IndexedMesh.hpp"
+#include "Support/AntiSwaySupport.hpp"
 #include "Support/SupportMaterial.hpp"
 #include "Support/SupportCommon.hpp"
 #include "Support/SupportSpotsGenerator.hpp"
@@ -628,6 +630,8 @@ void PrintObject::prepare_infill()
 {
     if (! this->set_started(posPrepareInfill))
         return;
+    // The fill surfaces are regenerated, the bridge directions turned over the support are gone with them.
+    m_bridge_angle_backups.clear();
     m_print->set_status(25, L("Generating infill regions"));
     if (m_typed_slices) {
         // To improve robustness of detect_surfaces_type() when reslicing (working with typed slices), see GH issue #7442.
@@ -1001,6 +1005,15 @@ void PrintObject::generate_support_material(bool with_belt_brim)
             this->_generate_support_material();
             m_print->throw_if_canceled();
         }
+        // Anti-sway stabilizer: independent of the normal support, merged into the support layers generated above.
+        if (this->has_anti_sway_support() && m_layers.size() > 1) {
+            m_print->set_status(50, L("Generating anti-sway support"));
+            generate_anti_sway_support(*this, [this]() { this->throw_if_canceled(); });
+            m_print->throw_if_canceled();
+        }
+        // Bridges over the support: string them from one support tip to the next ("Bridge from anchor to anchor").
+        this->bridge_over_support_anchors();
+        m_print->throw_if_canceled();
         // Orca: the tree support collision/avoidance caches and support nodes are only used while this step runs
         // (detect_overhangs() rebuilds them from scratch), so don't keep them resident until the next slice.
         this->clear_tree_support_preview_cache();
@@ -1014,6 +1027,105 @@ void PrintObject::generate_support_material(bool with_belt_brim)
             this->generate_belt_brim();
         this->set_done(posSupportMaterial);
     }
+}
+
+void PrintObject::bridge_over_support_anchors()
+{
+    // Restore what the previous run changed: the support may have changed, or may be gone.
+    std::vector<char> dirty(m_layers.size(), 0);
+    for (size_t layer_id = 0; layer_id < m_bridge_angle_backups.size() && layer_id < m_layers.size(); ++ layer_id)
+        for (const BridgeAngleBackup &backup : m_bridge_angle_backups[layer_id])
+            if (backup.region_id < m_layers[layer_id]->region_count()) {
+                Surfaces &surfaces = m_layers[layer_id]->get_region(int(backup.region_id))->fill_surfaces.surfaces;
+                if (backup.surface_id < surfaces.size()) {
+                    surfaces[backup.surface_id].bridge_angle = backup.angle;
+                    dirty[layer_id] = 1;
+                }
+            }
+    m_bridge_angle_backups.assign(m_layers.size(), {});
+
+    bool enabled = false;
+    for (size_t region_id = 0; region_id < this->num_printing_regions(); ++ region_id)
+        enabled |= this->printing_region(region_id).config().bridge_anchor_to_anchor.value;
+    // Z contouring has modified the fills already, they must not be rebuilt.
+    if (enabled && this->has_support() && ! m_support_layers.empty() && m_layers.size() > 1 && ! this->need_z_contouring()) {
+        const double top_z_distance = std::max(0., m_config.support_top_z_distance.value);
+        tbb::parallel_for(tbb::blocked_range<size_t>(1, m_layers.size()), [this, top_z_distance, &dirty](const tbb::blocked_range<size_t> &range) {
+            for (size_t layer_id = range.begin(); layer_id < range.end(); ++ layer_id) {
+                m_print->throw_if_canceled();
+                Layer &layer = *m_layers[layer_id];
+                bool has_bridges = false;
+                for (const LayerRegion *layerm : layer.regions())
+                    has_bridges |= layerm->fill_surfaces.has(stBottomBridge);
+                if (! has_bridges)
+                    continue;
+                // The support carrying this layer: its top within the top Z distance (plus a layer) below the layer.
+                Polygons support_below;
+                {
+                    const double z_min = layer.bottom_z() - top_z_distance - 1.5 * layer.height - EPSILON;
+                    const double z_max = layer.bottom_z() + EPSILON;
+                    auto it = std::lower_bound(m_support_layers.begin(), m_support_layers.end(), z_min,
+                        [](const SupportLayer *sl, double z) { return sl->print_z < z; });
+                    for (; it != m_support_layers.end() && (*it)->print_z <= z_max; ++ it) {
+                        polygons_append(support_below, to_polygons((*it)->support_islands));
+                        polygons_append(support_below, to_polygons((*it)->base_areas));
+                        polygons_append(support_below, (*it)->support_fills.polygons_covered_by_spacing());
+                    }
+                }
+                if (support_below.empty())
+                    continue;
+                support_below = union_(support_below);
+                const Polygons object_below = to_polygons(m_layers[layer_id - 1]->lslices);
+                for (size_t region_id = 0; region_id < layer.region_count(); ++ region_id) {
+                    LayerRegion             *layerm = layer.get_region(int(region_id));
+                    const PrintRegionConfig &config = layerm->region().config();
+                    // A user given bridge angle wins.
+                    if (! config.bridge_anchor_to_anchor.value || config.bridge_angle.value > 0.)
+                        continue;
+                    const coord_t spacing = layerm->flow(frSolidInfill).scaled_spacing();
+                    Surfaces     &surfaces = layerm->fill_surfaces.surfaces;
+                    for (size_t surface_id = 0; surface_id < surfaces.size(); ++ surface_id) {
+                        Surface &surface = surfaces[surface_id];
+                        if (surface.surface_type != stBottomBridge || surface.bridge_angle < 0.)
+                            continue;
+                        // Only the support right below the bridge carries it. A stabilizer next to the object,
+                        // for example, does not.
+                        const Polygons bridge        = to_polygons(surface.expolygon);
+                        const Polygons support_under = intersection(support_below, bridge);
+                        if (support_under.empty())
+                            continue;
+                        Polygons anchors = object_below;
+                        polygons_append(anchors, support_under);
+                        const double angle = prefer_anchor_to_anchor_angle(bridge, anchors, spacing, surface.bridge_angle);
+                        if (angle != surface.bridge_angle) {
+                            m_bridge_angle_backups[layer_id].push_back({ uint32_t(region_id), uint32_t(surface_id), surface.bridge_angle });
+                            surface.bridge_angle = angle;
+                            dirty[layer_id] = 1;
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Rebuild the fills of the layers with turned bridges, and their ironing, which is stored with the fills.
+    std::vector<size_t> rebuild;
+    for (size_t layer_id = 0; layer_id < dirty.size(); ++ layer_id)
+        if (dirty[layer_id])
+            rebuild.push_back(layer_id);
+    if (rebuild.empty())
+        return;
+    const bool ironing_done = this->is_step_done(posIroning);
+    tbb::parallel_for(tbb::blocked_range<size_t>(0, rebuild.size()), [this, &rebuild, ironing_done](const tbb::blocked_range<size_t> &range) {
+        for (size_t i = range.begin(); i < range.end(); ++ i) {
+            m_print->throw_if_canceled();
+            Layer *layer = m_layers[rebuild[i]];
+            layer->make_fills(&m_adaptive_fill_octrees, m_lightning_generator.get());
+            if (ironing_done)
+                layer->make_ironing();
+        }
+    });
+    BOOST_LOG_TRIVIAL(info) << "Bridge from anchor to anchor: rebuilt the fills of " << rebuild.size() << " layers above the support";
 }
 
 void PrintObject::generate_belt_brim()
@@ -1603,6 +1715,9 @@ bool PrintObject::invalidate_state_by_config_options(
             || opt_key == "support_style"
             || opt_key == "support_object_xy_distance"
             || opt_key == "support_object_first_layer_gap"
+            || opt_key == "support_z_overrides_xy"
+            || opt_key == "support_xy_distance_overhang"
+            || opt_key.rfind("anti_sway_", 0) == 0 // anti-sway (lateral stabilizer) support
             || opt_key == "support_base_pattern_spacing"
             || opt_key == "support_expansion"
             || opt_key == "independent_support_layer_height" // Orca
@@ -1683,6 +1798,7 @@ bool PrintObject::invalidate_state_by_config_options(
             || opt_key == "bridge_angle"
             || opt_key == "internal_bridge_angle" // ORCA: Internal bridge angle override
             || opt_key == "relative_bridge_angle" // ORCA: Relative bridge angle
+            || opt_key == "bridge_anchor_to_anchor"
             //BBS
             || opt_key == "bridge_line_width"
             || opt_key == "bridge_density"
@@ -4597,7 +4713,7 @@ std::vector<unsigned int> PrintObject::object_extruders() const
 std::vector<unsigned int> PrintObject::printing_extruders() const
 {
     std::vector<unsigned int> extruders = object_extruders();
-    if (has_support_material()) {
+    if (has_support_extrusions()) {
         const size_t filament_count = print()->config().filament_diameter.size();
         auto append_fixed_filament = [&](const int filament_id) {
             if (filament_id > 0)

@@ -1130,6 +1130,41 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
     toggle_field("inner_wall_line_width", have_perimeters || have_skirt || have_brim, -1, _L("Enable walls, a skirt or a brim to edit inner wall line width."));
     toggle_field("support_filament", have_support_material || have_skirt, -1, _L("Enable support, a raft, or a skirt to select the support filament."));
 
+    // Slope support: Z overrides X/Y near overhangs.
+    toggle_field("support_z_overrides_xy", have_support_material, -1, support_reason);
+    toggle_field("support_xy_distance_overhang", have_support_material && config->opt_bool("support_z_overrides_xy"), -1,
+                 !have_support_material ? support_reason : _L("Enable \"Z overrides X/Y near overhangs\" to edit this setting."));
+
+    // Anti-sway (lateral stabilizer) support. It is printed with the support filament and keeps the support Z distances
+    // below overhanging parts, so those settings are editable even when the normal support is disabled.
+    {
+        const bool have_anti_sway = config->opt_bool("anti_sway_support");
+        const wxString anti_sway_reason = _L("Enable anti-sway support to edit this setting.");
+        for (auto el : { "anti_sway_style", "anti_sway_placement", "anti_sway_xy_gap", "anti_sway_first_layer_gap",
+                         "anti_sway_contact_interval", "anti_sway_top_width", "anti_sway_base_width",
+                         "anti_sway_contact_interface", "anti_sway_on_build_plate_only" })
+            toggle_field(el, have_anti_sway, -1, anti_sway_reason);
+        const auto anti_sway_style  = config->opt_enum<AntiSwayStyle>("anti_sway_style");
+        const bool anti_sway_ribs   = anti_sway_style != assSleeve;
+        const bool anti_sway_paint  = config->opt_enum<AntiSwayPlacement>("anti_sway_placement") == aspPainted;
+        toggle_field("anti_sway_clearance", have_anti_sway && config->opt_int("anti_sway_contact_interval") > 1, -1,
+                     !have_anti_sway ? anti_sway_reason : _L("Set the contact interval above 1 to edit this setting."));
+        toggle_field("anti_sway_height", have_anti_sway && ! anti_sway_paint, -1,
+                     !have_anti_sway ? anti_sway_reason : _L("Painted stabilizers end at the top of the painted area."));
+        for (auto el : { "anti_sway_rib_thickness", "anti_sway_rib_spacing", "anti_sway_rib_min_count" })
+            toggle_field(el, have_anti_sway && anti_sway_ribs, -1,
+                         !have_anti_sway ? anti_sway_reason : _L("Select a style with ribs to edit this setting."));
+        toggle_field("anti_sway_infill_spacing", have_anti_sway && anti_sway_style == assSleeve, -1,
+                     !have_anti_sway ? anti_sway_reason : _L("Only the sleeve style has a sparse foot."));
+        if (have_anti_sway) {
+            toggle_field("support_filament", true);
+            for (auto el : { "support_top_z_distance", "support_bottom_z_distance" })
+                toggle_field(el, true);
+            if (config->opt_bool("anti_sway_contact_interface"))
+                toggle_field("support_interface_filament", true);
+        }
+    }
+
     toggle_line("raft_contact_distance", have_raft && !have_support_soluble, -1,
                 !have_raft ? _L("Add raft layers to show raft contact distance.") : _L("Raft contact distance is unavailable when the top support Z distance is zero."));
     // Orca:Hide raft expansion when raft is not enabled

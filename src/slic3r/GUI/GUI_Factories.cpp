@@ -121,7 +121,13 @@ std::map<std::string, std::vector<SimpleSettingData>>  SettingsFactory::OBJECT_C
                     {"support_bottom_z_distance", "",22},{"support_top_z_distance", "",23},{"support_base_pattern", "",24},{"support_base_pattern_spacing", "",25},
                     {"support_interface_top_layers", "",26},{"support_interface_bottom_layers", "",27},{"support_interface_spacing", "",28},{"support_bottom_interface_spacing", "",29},
                     {"support_object_xy_distance", "",30}, {"bridge_no_support", "",31},{"max_bridge_length", "",32},{"support_critical_regions_only", "",33},{"support_remove_small_overhang","",34},
-                    {"support_object_first_layer_gap","",35}
+                    {"support_object_first_layer_gap","",35},
+                    {"support_z_overrides_xy","",36}, {"support_xy_distance_overhang","",37},
+                    {"anti_sway_support","",38}, {"anti_sway_style","",39}, {"anti_sway_placement","",40}, {"anti_sway_xy_gap","",41},
+                    {"anti_sway_first_layer_gap","",42}, {"anti_sway_contact_interval","",43}, {"anti_sway_clearance","",44},
+                    {"anti_sway_top_width","",45}, {"anti_sway_base_width","",46}, {"anti_sway_height","",47},
+                    {"anti_sway_rib_thickness","",48}, {"anti_sway_rib_spacing","",49}, {"anti_sway_rib_min_count","",50},
+                    {"anti_sway_infill_spacing","",51}, {"anti_sway_contact_interface","",52}, {"anti_sway_on_build_plate_only","",53}
                     }},
     { L("Speed"), {{"support_speed", "",12}, {"support_interface_speed", "",13}
                   }}

@@ -293,7 +293,9 @@ std::vector<Bridge> get_grouped_bridges(
 void detect_bridge_directions(
     const Algorithm::WaveSeeds& bridge_anchors,
     std::vector<Bridge>& bridges,
-    const std::vector<ExpansionZone>& expansion_zones
+    const std::vector<ExpansionZone>& expansion_zones,
+    // "Bridge from anchor to anchor": spacing of the test lines. Zero disables it.
+    const coord_t anchor_to_anchor_spacing = 0
 ) {
     if (expansion_zones.empty()) {
         throw std::runtime_error("At least one expansion zone must exist!");
@@ -322,6 +324,10 @@ void detect_bridge_directions(
         Lines lines{to_lines(diff_pl(to_polylines(bridge.expolygon), expand(anchor_areas, float(SCALED_EPSILON))))};
         auto [bridging_dir, unsupported_dist] = detect_bridging_direction(lines, to_polygons(bridge.expolygon));
         bridge.angle = M_PI + std::atan2(bridging_dir.y(), bridging_dir.x());
+        // The detection above only minimizes the line ends in the air, regardless of where the anchors are.
+        // Prefer a direction that strings the lines from one anchor to another, e.g. across narrow pillars.
+        if (anchor_to_anchor_spacing > 0 && ! anchor_areas.empty())
+            bridge.angle = prefer_anchor_to_anchor_angle(to_polygons(bridge.expolygon), anchor_areas, anchor_to_anchor_spacing, *bridge.angle);
 
         if constexpr (false) {
             coordf_t    stroke_width = scale_(0.06);
@@ -429,7 +435,8 @@ ExpansionResult expand_expolygons(
 Surfaces expand_bridges_detect_orientations(
     Surfaces &surfaces,
     std::vector<ExpansionZone>& expansion_zones,
-    const float closing_radius
+    const float closing_radius,
+    const coord_t anchor_to_anchor_spacing = 0
 )
 {
 
@@ -451,7 +458,7 @@ Surfaces expand_bridges_detect_orientations(
     bridge_expolygons.clear();
 
     std::sort(expansion_result.anchors.begin(), expansion_result.anchors.end(), Algorithm::lower_by_src_and_boundary);
-    detect_bridge_directions(expansion_result.anchors, bridges, expansion_zones);
+    detect_bridge_directions(expansion_result.anchors, bridges, expansion_zones, anchor_to_anchor_spacing);
 
     // Merge the groups with the same group id, produce surfaces by merging source overhangs with their newly expanded anchors.
     std::sort(expansion_result.expansions.begin(), expansion_result.expansions.end(), [](auto &l, auto &r) {
@@ -578,7 +585,8 @@ void LayerRegion::process_external_surfaces(const Layer *lower_layer, const Poly
 
         bridges.surfaces = (custom_angle_deg > 0.0 && !relative_angle) ?
             expand_merge_surfaces(this->fill_surfaces.surfaces, stBottomBridge, expansion_zones, closing_radius, custom_angle_rad + align_offset_rad) :
-            expand_bridges_detect_orientations(this->fill_surfaces.surfaces, expansion_zones, closing_radius);
+            expand_bridges_detect_orientations(this->fill_surfaces.surfaces, expansion_zones, closing_radius,
+                region_config.bridge_anchor_to_anchor.value ? this->flow(frSolidInfill).scaled_spacing() : coord_t(0));
         if (custom_angle_deg > 0.0 && relative_angle) {
             for (Surface &bridge_surface : bridges.surfaces) {
                 if (bridge_surface.bridge_angle >= 0)

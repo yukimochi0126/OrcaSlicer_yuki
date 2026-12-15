@@ -125,6 +125,25 @@ inline std::tuple<Vec2d, double> detect_bridging_direction(const Lines &floating
     return {result_dir, min_cost};
 };
 
+// How well bridge lines in direction `angle` are carried: the bridge lines are cut by the anchors, and the pieces
+// hanging in the air between two anchors (pillar to pillar, wall to wall, support tip to support tip) are "spanned".
+struct BridgeSpanScore
+{
+    double angle       { 0. };
+    // Total length of the pieces with both ends on an anchor, pieces longer than 5 mm weighted down.
+    double spanned     { 0. };
+    // The longest such piece.
+    double longest     { 0. };
+};
+// `bridge`: the area to bridge. `anchors`: what carries it, next to it (same layer) or below it (lower layer, support).
+BridgeSpanScore bridge_span_score(const Polygons &bridge, const Polygons &anchors, coord_t spacing, double angle);
+
+// "Bridge from anchor to anchor": returns the bridge direction which strings the most bridge lines from one anchor
+// to another, if it carries clearly more than `current_angle` does; otherwise returns `current_angle` unchanged.
+// The default direction detection only minimizes the bridge line ends hanging in the air and does not look at
+// where the anchors are, thus between narrow pillars it may run the lines along the pillars instead of across.
+double prefer_anchor_to_anchor_angle(const Polygons &bridge, const Polygons &anchors, coord_t spacing, double current_angle);
+
 //return ideal bridge direction and unsupported bridge endpoints distance.
 inline std::tuple<Vec2d, double> detect_bridging_direction(const Polygons &to_cover, const Polygons &anchors_area)
 {

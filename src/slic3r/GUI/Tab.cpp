@@ -3247,6 +3247,7 @@ void TabPrint::build()
         optgroup->append_single_option_line("bridge_angle", "strength_settings_advanced#bridge-infill-direction");
         optgroup->append_single_option_line("internal_bridge_angle", "strength_settings_advanced#bridge-infill-direction"); // ORCA: Internal bridge angle override
         optgroup->append_single_option_line("relative_bridge_angle", "strength_settings_advanced#relative-bridge-angle");
+        optgroup->append_single_option_line("bridge_anchor_to_anchor", "");
         optgroup->append_single_option_line("minimum_sparse_infill_area", "strength_settings_advanced#minimum-sparse-infill-threshold");
         optgroup->append_single_option_line("infill_combination", "strength_settings_advanced#infill-combination");
         optgroup->append_single_option_line("infill_combination_max_layer_height", "strength_settings_advanced#max-layer-height");
@@ -3339,6 +3340,25 @@ void TabPrint::build()
         optgroup->append_single_option_line("support_remove_small_overhang", "support_settings_support#ignore-small-overhangs");
         //optgroup->append_single_option_line("enforce_support_layers", "support_settings_support");
 
+        // Anti-sway (lateral stabilizer) support. Independent of "Enable support".
+        optgroup = page->new_optgroup(L("Anti-sway support"), L"param_support");
+        optgroup->append_single_option_line("anti_sway_support", "");
+        optgroup->append_single_option_line("anti_sway_style", "");
+        optgroup->append_single_option_line("anti_sway_placement", "");
+        optgroup->append_single_option_line("anti_sway_xy_gap", "");
+        optgroup->append_single_option_line("anti_sway_first_layer_gap", "");
+        optgroup->append_single_option_line("anti_sway_contact_interval", "");
+        optgroup->append_single_option_line("anti_sway_clearance", "");
+        optgroup->append_single_option_line("anti_sway_top_width", "");
+        optgroup->append_single_option_line("anti_sway_base_width", "");
+        optgroup->append_single_option_line("anti_sway_height", "");
+        optgroup->append_single_option_line("anti_sway_rib_thickness", "");
+        optgroup->append_single_option_line("anti_sway_rib_spacing", "");
+        optgroup->append_single_option_line("anti_sway_rib_min_count", "");
+        optgroup->append_single_option_line("anti_sway_infill_spacing", "");
+        optgroup->append_single_option_line("anti_sway_contact_interface", "");
+        optgroup->append_single_option_line("anti_sway_on_build_plate_only", "");
+
         optgroup = page->new_optgroup(L("Raft"), L"param_raft");
         optgroup->append_single_option_line("raft_layers", "support_settings_raft");
         optgroup->append_single_option_line("raft_contact_distance", "support_settings_raft");
@@ -3375,6 +3395,8 @@ void TabPrint::build()
 
         optgroup->append_single_option_line("support_object_xy_distance", "support_settings_advanced#supportobject-xy-distance");
         optgroup->append_single_option_line("support_object_first_layer_gap", "support_settings_advanced#supportobject-first-layer-gap");
+        optgroup->append_single_option_line("support_z_overrides_xy", "");
+        optgroup->append_single_option_line("support_xy_distance_overhang", "");
         optgroup->append_single_option_line("bridge_no_support", "support_settings_advanced#dont-support-bridges");
         optgroup->append_single_option_line("max_bridge_length", "support_settings_advanced#max-bridge-length");
         optgroup->append_single_option_line("independent_support_layer_height", "support_settings_advanced#independent-support-layer-height");

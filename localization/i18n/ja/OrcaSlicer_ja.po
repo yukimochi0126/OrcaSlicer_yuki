@@ -40224,6 +40224,156 @@ msgstr ""
 "ABSのような反りやすい素材を印刷する場合、ヒートベッドの温度を適切に上げることで、反りが発生する確率を下げることができることをご存知ですか？"
 
 # AI Translated
+msgid "Z overrides X/Y near overhangs"
+msgstr "オーバーハング付近はZを優先"
+
+msgid "Near overhangs and sloped surfaces, reduce the support/object XY distance to \"Overhang XY distance\" so that the support reaches the sloped surface and only the top Z distance separates them. Away from overhangs, the normal support/object XY distance is kept, so the support does not stick to vertical walls."
+msgstr "オーバーハングや傾斜面の付近だけ、サポートとモデルのXY距離を「オーバーハング付近のXY距離」まで縮めます。サポートが傾斜面まで届き、上部Z距離だけで隔てられるようになります。オーバーハングから離れた所では通常のXY距離を保つので、垂直な壁にサポートがくっつきません。"
+
+msgid "Overhang XY distance"
+msgstr "オーバーハング付近のXY距離"
+
+msgid "XY distance between the support and the object near overhangs, used when \"Z overrides X/Y near overhangs\" is enabled. It also replaces the fixed 0.2 mm XY gap kept from the object layers inside the top Z distance. Values of 0.05-0.1 mm let the support follow slopes closely while staying removable."
+msgstr "「オーバーハング付近はZを優先」が有効なときに使う、オーバーハング付近でのサポートとモデルのXY距離です。上部Z距離の範囲にあるモデル層に対して固定で空けていた0.2mmのXY隙間も、この値に置き換わります。0.05〜0.1mmにすると、剥がせる状態を保ったままサポートが傾斜面に沿います。"
+
+msgid "Anti-sway support"
+msgstr "横揺れ防止サポート"
+
+msgid "Generate a removable stabilizer next to the vertical walls of the object, separated only by a very small XY gap, so that tall and thin parts do not sway or get knocked over while printing. It is generated even when normal support is disabled and is printed as support material."
+msgstr "背の高い細いパーツが印刷中に揺れたり倒れたりしないよう、モデルの垂直な壁のすぐ横に、ごく小さなXY隙間だけを空けて剥がせる支え（スタビライザー）を生成します。通常のサポートが無効でも生成され、サポート材として印刷されます。"
+
+msgid "Anti-sway style"
+msgstr "横揺れ防止の形状"
+
+msgid "Sleeve: surrounds the whole outline and widens toward the build plate. It is the most rigid.\nRibs: a few buttresses that touch the object only at some points. They leave fewer marks and are easier to remove.\nSleeve + ribs: both together."
+msgstr "全周スリーブ：輪郭全体を囲み、ビルドプレートに向かって広がります。最も剛性が高い形状です。\nリブ：数か所だけモデルに触れる控え壁です。跡が少なく、剥がしやすくなります。\nスリーブ＋リブ：両方を組み合わせます。"
+
+msgid "Sleeve"
+msgstr "全周スリーブ"
+
+msgid "Ribs"
+msgstr "リブ（控え壁）"
+
+msgid "Sleeve + ribs"
+msgstr "スリーブ＋リブ"
+
+msgid "Anti-sway placement"
+msgstr "横揺れ防止の配置"
+
+msgid "Whole object: around the whole object, up to the anti-sway height.\nPainted areas only: only next to the faces painted with the support painting tool (support enforcer) or inside support enforcer volumes. Paint vertical walls to choose where the stabilizer goes; it grows from the build plate up to the top of the painted area."
+msgstr "モデル全体：横揺れ防止の高さまで、モデル全体の周囲に生成します。\n塗った面だけ：サポートペイント（サポート強制）で塗った面の前、またはサポート強制ボリュームの中にだけ生成します。垂直な壁を塗って支えの位置を決めてください。支えはビルドプレートから塗った範囲の上端まで伸びます。"
+
+msgid "Whole object"
+msgstr "モデル全体"
+
+msgid "Painted areas only"
+msgstr "塗った面だけ"
+
+msgid "Anti-sway contact XY gap"
+msgstr "横揺れ防止の接触XY隙間"
+
+msgid "XY gap between the object and the stabilizer on contact layers. With 0.05-0.1 mm the stabilizer touches the object lightly, holds it in place and can still be peeled off."
+msgstr "接触する層での、モデルと支えのXY隙間です。0.05〜0.1mmにすると支えがモデルに軽く触れて押さえつつ、後から剥がせます。"
+
+msgid "Anti-sway first layer gap"
+msgstr "横揺れ防止の1層目の隙間"
+
+msgid "XY gap between the object and the stabilizer on the first layer. The first layer is squished, so a larger gap than the contact gap is recommended."
+msgstr "1層目でのモデルと支えのXY隙間です。1層目は押し潰されて広がるので、接触隙間より大きめの値をおすすめします。"
+
+msgid "Anti-sway contact interval"
+msgstr "横揺れ防止の接触間隔"
+
+msgid "Touch the object only every N layers (1 = every layer). On the other layers the stabilizer keeps \"Anti-sway clearance\" from the object. Larger values leave dotted marks and make removal easier, but hold the object less firmly."
+msgstr "Nレイヤーごとにだけモデルに触れます（1＝毎レイヤー）。それ以外の層では「横揺れ防止の非接触隙間」だけ離します。値を大きくすると跡が点線状になって剥がしやすくなりますが、押さえる力は弱くなります。"
+
+msgid "Anti-sway clearance"
+msgstr "横揺れ防止の非接触隙間"
+
+msgid "XY gap kept on the layers between contact layers. Only used when the contact interval is larger than 1."
+msgstr "接触しない層で空けるXY隙間です。接触間隔が2以上のときだけ使われます。"
+
+msgid "Anti-sway top width"
+msgstr "横揺れ防止の上端の幅"
+
+msgid "Thickness of the sleeve, or length of the ribs, at the top of the stabilizer. This band next to the object is printed solid."
+msgstr "支えの上端での、スリーブの厚み（リブの場合は長さ）です。モデルに接するこの幅の帯は密に印刷されます。"
+
+msgid "Anti-sway base width"
+msgstr "横揺れ防止の根元の幅"
+
+msgid "Thickness of the sleeve, or length of the ribs, at the build plate. The width changes linearly from the base to the top, which gives the stabilizer a wide and stable foot."
+msgstr "ビルドプレート上での、スリーブの厚み（リブの場合は長さ）です。根元から上端まで直線的に変化し、裾の広い安定した支えになります。"
+
+msgid "Anti-sway height"
+msgstr "横揺れ防止の高さ"
+
+msgid "Height of the stabilizer, in mm or as a percentage of the object height. Used with the \"Whole object\" placement; painted stabilizers end at the top of the painted area."
+msgstr "支えの高さです。mm、またはモデルの高さに対する%で指定します。配置が「モデル全体」のときに使います。塗った面の支えは、塗った範囲の上端で終わります。"
+
+msgid "Anti-sway rib thickness"
+msgstr "横揺れ防止のリブの厚み"
+
+msgid "Thickness of each rib."
+msgstr "リブ1本の厚みです。"
+
+msgid "Anti-sway rib spacing"
+msgstr "横揺れ防止のリブの間隔"
+
+msgid "Approximate distance between neighbouring ribs, measured along the outline of the object."
+msgstr "隣り合うリブの、モデルの輪郭に沿ったおおよその間隔です。"
+
+msgid "Anti-sway minimum ribs"
+msgstr "横揺れ防止の最小リブ数"
+
+msgid "Minimum number of ribs around each island, even when its outline is short."
+msgstr "輪郭が短くても、各島の周りに必ず付けるリブの本数です。"
+
+msgid "Anti-sway base pattern spacing"
+msgstr "横揺れ防止の裾の線間隔"
+
+msgid "Line spacing of the sparse pattern in the widened foot of the sleeve. The band within the top width from the object is always printed solid."
+msgstr "スリーブの広がった裾を埋める、粗いパターンの線間隔です。モデルから上端の幅までの帯は常に密に印刷されます。"
+
+msgid "Anti-sway contact wall as interface"
+msgstr "横揺れ防止の接触壁をインターフェースで印刷"
+
+msgid "Print the wall touching the object as support interface, i.e. with the support interface filament and speed. Useful with a release material, but if the interface filament differs from the support filament it causes a filament change on every layer."
+msgstr "モデルに触れる壁を、サポートインターフェース（インターフェース用のフィラメントと速度）で印刷します。剥離用の素材を使うときに便利ですが、インターフェース用フィラメントがサポート用と違う場合は毎レイヤーでフィラメント交換が発生します。"
+
+msgid "Anti-sway on build plate only"
+msgstr "横揺れ防止をビルドプレート上のみに"
+
+msgid "Only generate stabilizers that stand on the build plate. When disabled, stabilizers may also start on top surfaces of the object, separated from them by the support bottom Z distance."
+msgstr "ビルドプレートに立つ支えだけを生成します。無効にすると、モデルの上面から始まる支えも生成します（サポートの下部Z距離だけ離します）。"
+
+msgid "Generating anti-sway support"
+msgstr "横揺れ防止サポートを生成中"
+
+msgid "Enable \"Z overrides X/Y near overhangs\" to edit this setting."
+msgstr "この設定を編集するには「オーバーハング付近はZを優先」を有効にしてください。"
+
+msgid "Enable anti-sway support to edit this setting."
+msgstr "この設定を編集するには横揺れ防止サポートを有効にしてください。"
+
+msgid "Set the contact interval above 1 to edit this setting."
+msgstr "この設定を編集するには接触間隔を2以上にしてください。"
+
+msgid "Painted stabilizers end at the top of the painted area."
+msgstr "塗った面の支えは、塗った範囲の上端で終わります。"
+
+msgid "Select a style with ribs to edit this setting."
+msgstr "この設定を編集するにはリブのある形状を選んでください。"
+
+msgid "Only the sleeve style has a sparse foot."
+msgstr "粗い裾があるのは全周スリーブだけです。"
+
+msgid "Bridge from anchor to anchor"
+msgstr "ブリッジを支えから支えへ渡す"
+
+msgid "Prefer the bridge direction that strings the bridge lines from one supporting area to another, for example from pillar to pillar, instead of running them along the pillars with both ends in the air. Support below a bridge counts as well: the bridge lines run from one support tip to the next. Where no direction carries more of the bridge, e.g. on a bridge supported on one side only, the automatically detected direction is kept. Not used when an external bridge angle is set."
+msgstr "ブリッジの線を、支えている所から別の支えている所へ渡す向き（例：柱から柱へ）を優先します。線が柱に沿って走り、両端が宙に浮くのを防ぎます。ブリッジの下のサポートも支えとして扱い、サポートの先端から次の先端へ線を渡します。どの向きでも支えられる量が変わらない場合（片側だけで支えるブリッジなど）は、自動で決めた向きのままにします。外部ブリッジの角度を指定している場合は使われません。"
+
 #~ msgid "Disable spiral vase mode and set bottom shell layers above zero to edit bottom shell thickness."
 #~ msgstr "「底面厚さ」を編集するには、スパイラルモードを無効にし、「底面層数」を0より大きい値に設定してください。"
 

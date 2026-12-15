@@ -506,9 +506,16 @@ public:
     static bool                 has_support(const PrintObjectConfig &config)          { return config.enable_support || config.enforce_support_layers > 0; }
     static bool                 has_raft(const PrintObjectConfig &config)             { return config.raft_layers > 0; }
     static bool                 has_support_material(const PrintObjectConfig &config) { return has_support(config) || has_raft(config); }
+    // Anti-sway (lateral stabilizer) support. Generated independently of the normal support, printed as support material.
+    static bool                 has_anti_sway_support(const PrintObjectConfig &config) { return config.anti_sway_support.value; }
+    // Any extrusions printed with the support filaments: normal support, raft or anti-sway stabilizer.
+    // Use this when collecting extruders; keep has_support() / has_support_material() for the normal support logic.
+    static bool                 has_support_extrusions(const PrintObjectConfig &config) { return has_support_material(config) || has_anti_sway_support(config); }
     bool                        has_support()           const { return has_support(m_config); }
     bool                        has_raft()              const { return has_raft(m_config); }
     bool                        has_support_material()  const { return has_support_material(m_config); }
+    bool                        has_anti_sway_support() const { return has_anti_sway_support(m_config); }
+    bool                        has_support_extrusions() const { return has_support_extrusions(m_config); }
     // Checks if the model object is painted using the multi-material painting gizmo.
     bool                        is_mm_painted()         const { return this->model_object()->is_mm_painted(); }
     // Checks if the model object is painted using the fuzzy skin painting gizmo.
@@ -653,6 +660,9 @@ private:
     void discover_horizontal_shells();
     void combine_infill();
     void _generate_support_material();
+    // "Bridge from anchor to anchor" over support: re-detect the bridge directions above the support, now that
+    // the support is known, and rebuild the fills of the layers whose bridge direction changed.
+    void bridge_over_support_anchors();
     FillAdaptive::RegionOctrees prepare_adaptive_infill_data(
         const std::vector<std::pair<const Surface*, const Layer*>>& surfaces_w_layer) const;
     FillLightning::GeneratorPtr prepare_lightning_infill_data();
@@ -705,6 +715,14 @@ private:
     bool                    				m_typed_slices = false;
 
     FillAdaptive::RegionOctrees             m_adaptive_fill_octrees;
+    // bridge_over_support_anchors(): the original directions of the bridges it turned, per object layer, so that they
+    // can be restored when the support is generated again. Cleared whenever the fill surfaces are regenerated.
+    struct BridgeAngleBackup {
+        uint32_t region_id;
+        uint32_t surface_id;
+        double   angle;
+    };
+    std::vector<std::vector<BridgeAngleBackup>> m_bridge_angle_backups;
     std::vector<BoundingBox>                m_separated_body_bboxes;
     FillLightning::GeneratorPtr m_lightning_generator;
     AdaptiveInfillFields m_adaptive_infill_fields;

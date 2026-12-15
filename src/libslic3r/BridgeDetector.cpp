@@ -482,4 +482,65 @@ BridgeDetector::unsupported_edges(double angle) const
     return pp;
 }
 
+
+namespace {
+// bridge_span_score() with the clipping area (bridge grown by half a spacing) and the grown anchors precomputed.
+BridgeSpanScore bridge_span_score_impl(const Polygons &clip, const Polygons &anchors, const Polygons &anchors_grown, coord_t spacing, double angle)
+{
+    BridgeSpanScore score;
+    score.angle = angle;
+    // Test lines over the bridge, spaced by the extrusion spacing, in direction `angle`.
+    const BoundingBox bbox = get_extents_rotated(clip, - angle);
+    const double      s    = std::sin(angle);
+    const double      c    = std::cos(angle);
+    Polylines         lines;
+    lines.reserve(size_t((bbox.max.y() - bbox.min.y()) / spacing) + 1);
+    for (coord_t y = bbox.min.y() + spacing / 2; y <= bbox.max.y(); y += spacing)
+        lines.emplace_back(Point(coord_t(std::round(c * bbox.min.x() - s * y)), coord_t(std::round(c * y + s * bbox.min.x()))),
+                           Point(coord_t(std::round(c * bbox.max.x() - s * y)), coord_t(std::round(c * y + s * bbox.max.x()))));
+    // The pieces of the lines hanging in the air. A piece ending on an anchor was cut by it,
+    // a piece ending on the clipping boundary hangs free.
+    // Long spans sag: a span longer than span_ok counts with (span_ok / length)^2 of its length, so that over support
+    // tips the direction with the shorter spans between the tips wins over the one merely touching more of them.
+    const double span_ok = scale_(5.);
+    for (const Polyline &pl : diff_pl(intersection_pl(lines, clip), anchors))
+        if (pl.points.size() >= 2 && contains(anchors_grown, pl.first_point()) && contains(anchors_grown, pl.last_point())) {
+            const double len = pl.length();
+            score.spanned += len <= span_ok ? len : len * sqr(span_ok / len);
+            score.longest  = std::max(score.longest, len);
+        }
+    return score;
+}
+} // namespace
+
+BridgeSpanScore bridge_span_score(const Polygons &bridge, const Polygons &anchors, coord_t spacing, double angle)
+{
+    if (bridge.empty() || anchors.empty() || spacing <= 0) {
+        BridgeSpanScore score;
+        score.angle = angle;
+        return score;
+    }
+    // Clip the test lines a bit beyond the bridge, so that they reach into the anchors next to it in the same layer.
+    return bridge_span_score_impl(offset(bridge, 0.5f * float(spacing)), anchors, offset(anchors, float(scale_(0.01))), spacing, angle);
+}
+
+double prefer_anchor_to_anchor_angle(const Polygons &bridge, const Polygons &anchors, coord_t spacing, double current_angle)
+{
+    if (bridge.empty() || anchors.empty() || spacing <= 0)
+        return current_angle;
+    const Polygons clip          = offset(bridge, 0.5f * float(spacing));
+    const Polygons anchors_grown = offset(anchors, float(scale_(0.01)));
+    const BridgeSpanScore current = bridge_span_score_impl(clip, anchors, anchors_grown, spacing, current_angle);
+    BridgeSpanScore       best    = current;
+    // Brute force over half a turn in 5 degree steps. More spanned length wins, a tie goes to the shorter spans.
+    for (int i = 0; i < 36; ++ i) {
+        const BridgeSpanScore score = bridge_span_score_impl(clip, anchors, anchors_grown, spacing, i * PI / 36.);
+        if (score.spanned > best.spanned + spacing ||
+            (score.spanned > 0. && std::abs(score.spanned - best.spanned) <= spacing && score.longest < best.longest))
+            best = score;
+    }
+    // Only override the default direction where it is clearly worse at carrying the bridge.
+    return best.spanned > 1.2 * current.spanned + 2. * spacing ? best.angle : current_angle;
+}
+
 }
